@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Filter by minimum range length and browse 25 matches at a time. Printing includes all matching ranges.
+- Prepare an optional feedback draft locally using fixed choices. The draft excludes session metrics and content.
+- Cross-check explicitly selected Claude Code logs with the local validation script in the checkout.
+
 ## 0.1.0 · Initial release candidate
 
 - Inspect repeated tool output in Claude Code JSONL files without sending data off the machine.

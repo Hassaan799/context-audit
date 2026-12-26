@@ -12,7 +12,7 @@ python3 context_audit.py example.jsonl --json --min-chars 40
 python3 context_audit.py example.jsonl --rates 3 15 0.30 3.75 --html report.html
 ```
 
-Open `report.html` directly in a browser. Select any column heading to sort, select it again to reverse the order, or filter by match type. The table starts with the largest ranges. Enter a JSONL record number to find matches where it appears on either side. The visible character subtotal updates while session totals stay fixed. The report is self-contained and requires no server. Choose a new filename each time. Existing files are never overwritten.
+Open `report.html` directly in a browser. Select any column heading to sort, select it again to reverse the order, or filter by match type. The table starts with the largest ranges. Enter a JSONL record number to find matches where it appears on either side. Use Min. chars to narrow the results further. Reset filters restores the original set. The subtotal covers all matching pages, and printing includes all matching rows. Session totals stay fixed. The report is self-contained and requires no server. Choose a new filename each time. Existing files are never overwritten.
 
 The synthetic example reads a settings file twice, then changes a timeout. It reports 9,216 tokens across two assistant messages. The two repeated ranges contain 191 characters, or about 48 tokens by a separate character-based estimate.
 
@@ -96,6 +96,12 @@ python3 context_audit_benchmark.py --demo --html benchmark.html
 ```
 
 The demo uses simulated token counts. For authorized local sessions, use `context-audit-local-benchmark --manifest trial.benchmark.json` after installation. The comparison tracks test outcomes, regressions, retries, tool characters and reported tokens for each pair. The [benchmark guide](https://github.com/Hassaan799/context-audit/blob/main/BENCHMARK.md) covers reproducible trials, manifest format, privacy and CI exit codes.
+
+## Validate sessions and give feedback
+
+From a checkout, run `python3 -m tools.validate_sessions example.jsonl` to try the read-only cross-check. Supply explicit authorized files to validate local sessions. The checker prints aggregate counts and never searches your session directories.
+
+Select **Feedback** in either dashboard to draft a response from fixed choices. Review it before copying it manually. Nothing is submitted automatically. See [the developer trial guide](FEEDBACK.md) for tasks, privacy limits and expected results.
 
 ## Contributing
 

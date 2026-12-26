@@ -1,3 +1,4 @@
 include context_audit.py context_audit_benchmark.py
 include test_context_audit.py test_reports.py test_usage.py test_benchmark.py
 include example.jsonl BENCHMARK.md CHANGELOG.md
+include test_validation.py tools/validate_sessions.py FEEDBACK.md

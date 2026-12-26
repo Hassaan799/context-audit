@@ -49,6 +49,23 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Subscription limits", self.run_cli(*RATES))
         self.assertNotIn("cost", json.loads(self.run_cli("--json")))
 
+    def test_feedback_is_independent_of_report_data(self):
+        from context_audit_local import feedback
+        from context_audit_local.benchmark import compare, summarize
+        from context_audit_local.demo import tasks
+        from context_audit_local.html import render_benchmark
+
+        with self.source.open(encoding="utf-8") as stream:
+            session = render(audit(stream, rates=RATES[1:]))
+        demo = render_benchmark(summarize([compare(*pair) for pair in tasks()], "synthetic"))
+        for page in (session, render(audit([])), demo):
+            self.assertIn(feedback.DIALOG, page)
+            self.assertIn(feedback.SCRIPT, page)
+            self.assertIn('form-action \'none\'', page)
+            self.assertNotRegex(page, r"<form|fetch\(|sendBeacon|localStorage|sessionStorage|clipboard\.")
+        self.assertNotRegex(feedback.DIALOG + feedback.SCRIPT, r"0\.0304128|settings\.py|9,216|191 characters")
+        self.assertIn('id="draft" readonly', feedback.DIALOG)
+
     def test_dashboard_offline_and_sorted(self):
         self.assertEqual(self.run_cli("--html", self.destination, *RATES), "")
         page = self.destination.read_text(encoding="utf-8")

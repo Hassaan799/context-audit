@@ -2,6 +2,7 @@
 
 from html import escape
 
+from . import feedback
 from .usage import FIELDS, LABELS
 
 
@@ -111,7 +112,7 @@ def ranges_panel(matches):
     return f"""
     <section class="ranges">
       <div class="heading">
-        <h2>Repeated ranges <span id="count" aria-live="polite">{number(len(rows))}</span></h2>
+        <h2 tabindex="-1">Repeated ranges <span id="count" aria-live="polite">{number(len(rows))}</span></h2>
         <div class="filters" role="group" aria-label="Filter ranges">
           <button data-filter="all" aria-pressed="true">All</button>
           <button data-filter="read" aria-pressed="false">Unchanged reads</button>
@@ -119,15 +120,25 @@ def ranges_panel(matches):
         </div>
       </div>
       <div class="tools">
-        <label>Record <input id="record" type="search" inputmode="numeric" autocomplete="off"
-          placeholder="Any number" aria-label="Source or later record number"></label>
+        <div class="criteria">
+          <label>Record <input id="record" type="search" inputmode="numeric" autocomplete="off"
+            placeholder="Any" aria-label="Source or later record number"></label>
+          <label>Min. chars <input id="minimum" type="number" min="0" inputmode="numeric"
+            autocomplete="off" placeholder="Any" aria-label="Minimum characters"></label>
+          <button id="reset" type="button" disabled>Reset filters</button>
+        </div>
         <span id="subtotal" aria-live="polite">{number(sum(hit['characters'] for hit in matches))} characters shown</span>
       </div>
       <div class="scroll">
         <table aria-label="Repeated ranges"><thead><tr>{headers}</tr></thead>
         <tbody>{''.join(rows)}</tbody></table>
       </div>
-      <p id="empty" hidden>No matching ranges. Try another record or select All.</p>
+      <nav id="pages" hidden aria-label="Range pages">
+        <button type="button" id="prev">Previous</button>
+        <span id="position" aria-live="polite"></span>
+        <button type="button" id="next">Next</button>
+      </nav>
+      <p id="empty" hidden>No matching ranges. Reset filters to show all ranges.</p>
       <p>Records refer to JSONL line numbers. Each result starts at line 1.</p>
     </section>"""
 
@@ -150,7 +161,7 @@ def _page(title, body, extra_style="", script=""):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Context Audit · {title}</title>
-<style>{STYLE}{extra_style}</style></head>
+<style>{STYLE}{extra_style}{feedback.STYLE}</style></head>
 <body>
 <header><div class="wrap">
   <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
@@ -160,6 +171,7 @@ def _page(title, body, extra_style="", script=""):
   <div class="local"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
     <g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="10" height="8" rx="2"/>
     <path d="M5 7V5a3 3 0 0 1 6 0v2"/></g></svg>Offline report</div>
+  <button id="open-feedback" aria-haspopup="dialog">Feedback</button>
   <button id="print">Print report</button>
 </div></header>
 <main class="wrap">
@@ -167,52 +179,98 @@ def _page(title, body, extra_style="", script=""):
   {body}
   <footer>Generated locally by Context Audit · Transcript text, paths and IDs omitted</footer>
 </main>
+{feedback.DIALOG}
 <script>
+{feedback.SCRIPT}
 document.querySelector('#print').addEventListener('click', () => window.print());
 {script}</script></body></html>"""
 
 
 SCRIPT = """
-const headers = document.querySelectorAll('.ranges th');
-const rows = Array.from(document.querySelectorAll('.ranges tbody tr'));
-headers.forEach((header, index) => {
-  header.querySelector('button').addEventListener('click', () => {
-    const ascending = header.getAttribute('aria-sort') !== 'ascending';
-    headers.forEach(h => h.setAttribute('aria-sort', 'none'));
-    header.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
-    rows.sort((a, b) => {
-      const x = a.cells[index], y = b.cells[index];
-      const difference = index === 0 ? x.textContent.localeCompare(y.textContent)
-        : x.dataset.value - y.dataset.value || (x.dataset.end || 0) - (y.dataset.end || 0);
-      return ascending ? difference : -difference;
-    });
-    const body = document.querySelector('.ranges tbody');
-    for (const row of rows) body.appendChild(row);
-  });
-});
-const filters = document.querySelectorAll('[data-filter]');
-const record = document.querySelector('#record');
-function updateRanges() {
-  const kind = document.querySelector('[data-filter][aria-pressed=true]').dataset.filter;
-  const query = record.value.trim();
-  let visible = 0, characters = 0;
-  for (const row of rows) {
-    const matchesRecord = !query || row.cells[1].dataset.value === query || row.cells[2].dataset.value === query;
-    row.hidden = !matchesRecord || (kind !== 'all' && row.dataset.kind !== kind);
-    if (!row.hidden) {
-      visible++;
-      characters += Number(row.cells[4].dataset.value);
-    }
+const ranges = document.querySelector('.ranges');
+if (ranges) {
+  const headers = ranges.querySelectorAll('th');
+  const body = ranges.querySelector('tbody');
+  const rows = Array.from(body.rows);
+  const filters = ranges.querySelectorAll('[data-filter]');
+  const record = ranges.querySelector('#record');
+  const minimum = ranges.querySelector('#minimum');
+  const reset = ranges.querySelector('#reset');
+  const pages = ranges.querySelector('#pages');
+  const prev = ranges.querySelector('#prev');
+  const next = ranges.querySelector('#next');
+  const pageSize = 25;
+  let filtered = [], start = 0;
+
+  function showPage(offset) {
+    start = offset;
+    const end = Math.min(start + pageSize, filtered.length);
+    body.replaceChildren(...filtered.slice(start, end));
+    pages.hidden = filtered.length <= pageSize;
+    prev.disabled = start === 0;
+    next.disabled = end === filtered.length;
+    ranges.querySelector('#position').textContent = (start + 1) + '–' + end + ' of ' + filtered.length;
   }
-  document.querySelector('#count').textContent = visible.toLocaleString('en-US');
-  document.querySelector('#subtotal').textContent = characters.toLocaleString('en-US') + ' characters shown';
-  document.querySelector('#empty').hidden = visible !== 0;
-}
-if (record) record.addEventListener('input', updateRanges);
-filters.forEach(filter => filter.addEventListener('click', () => {
-  filters.forEach(button => button.setAttribute('aria-pressed', button === filter));
+
+  function updateRanges() {
+    const kind = ranges.querySelector('[data-filter][aria-pressed=true]').dataset.filter;
+    const query = record.value.trim();
+    const threshold = minimum.valueAsNumber || 0;
+    let characters = 0;
+    filtered = rows.filter(row => {
+      if (kind !== 'all' && row.dataset.kind !== kind) return false;
+      if (query && row.cells[1].dataset.value !== query && row.cells[2].dataset.value !== query) return false;
+      const size = Number(row.cells[4].dataset.value);
+      if (size < threshold) return false;
+      characters += size;
+      return true;
+    });
+    reset.disabled = kind === 'all' && !query && minimum.value === '' && !minimum.validity.badInput;
+    ranges.querySelector('#count').textContent = filtered.length.toLocaleString('en-US');
+    const suffix = filtered.length > pageSize ? ' characters across all pages' : ' characters shown';
+    ranges.querySelector('#subtotal').textContent = characters.toLocaleString('en-US') + suffix;
+    ranges.querySelector('#empty').hidden = filtered.length !== 0;
+    showPage(0);
+  }
+
+  function setKind(filter) {
+    filters.forEach(button => button.setAttribute('aria-pressed', button === filter));
+    updateRanges();
+  }
+  filters.forEach(button => button.addEventListener('click', () => setKind(button)));
+  for (const input of [record, minimum]) input.addEventListener('input', updateRanges);
+  reset.addEventListener('click', () => {
+    record.value = minimum.value = '';
+    setKind(filters[0]);
+    record.focus();
+  });
+  for (const button of [prev, next]) button.addEventListener('click', () => {
+    showPage(start + (button === next ? pageSize : -pageSize));
+    ranges.querySelector('h2').focus({preventScroll:true});
+    ranges.scrollIntoView({block:'start'});
+  });
+  headers.forEach((header, index) => {
+    header.querySelector('button').addEventListener('click', () => {
+      const ascending = header.getAttribute('aria-sort') !== 'ascending';
+      headers.forEach(h => h.setAttribute('aria-sort', 'none'));
+      header.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+      rows.sort((a, b) => {
+        const x = a.cells[index], y = b.cells[index];
+        const diff = index === 0 ? x.textContent.localeCompare(y.textContent)
+          : x.dataset.value - y.dataset.value || (x.dataset.end || 0) - (y.dataset.end || 0);
+        return ascending ? diff : -diff;
+      });
+      updateRanges();
+    });
+  });
+  window.addEventListener('beforeprint', () => {
+    const fragment = document.createDocumentFragment();
+    for (const row of filtered) fragment.appendChild(row);
+    body.replaceChildren(fragment);
+  });
+  window.addEventListener('afterprint', () => showPage(start));
   updateRanges();
-}));
+}
 """
 
 STYLE = """
@@ -227,7 +285,13 @@ header .wrap { height:70px }
 .local { color:var(--muted); font-size:13px; margin-right:12px; gap:6px }
 .tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
          margin-top:14px; color:var(--muted); font-size:13px }
-#record { border:1px solid #cbd2e0; padding:7px 9px; width:126px; color:inherit;
+.criteria,#pages:not([hidden]) { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+#pages:not([hidden]) { justify-content:center; padding:14px 0; border-top:1px solid var(--line) }
+#position { color:var(--muted); font-size:13px }
+#reset,#pages button { border-radius:7px; color:#4338ca; padding:7px }
+#pages button { border:1px solid var(--line); padding-inline:12px }
+#pages button:disabled,#reset:disabled { color:#6d7588; cursor:default; background:none }
+#record,#minimum { border:1px solid #cbd2e0; padding:7px 9px; width:84px; color:inherit;
           background:white; border-radius:7px; margin-left:6px; font:inherit }
 :focus-visible { outline:3px solid #5146cd; outline-offset:3px }
 button { font:inherit; font-weight:550; color:inherit; cursor:pointer; background:none; border:0 }
@@ -278,6 +342,7 @@ section p { margin-top:6px }
 .filters { background:#f3f4f9; padding:4px; display:flex; border-radius:9px; color:var(--muted); font-size:13px }
 .filters button { padding:6px 12px; border-radius:6px }
 [aria-pressed=true] { color:#3730a3; background:white; box-shadow:0 1px 3px #19223820 }
+.ranges { scroll-margin-top:12px }
 .ranges .scroll { margin:14px -24px 0 }
 .ranges table { font-size:14px }
 .ranges td,.ranges th { padding:14px 24px }
@@ -319,7 +384,10 @@ footer { margin:24px 0 32px; text-align:center }
   .breakdown table { font-size:12px }
   .breakdown i { margin-right:4px }
   .filters { font-size:12px }
-  .filters button { padding:6px 8px }
+  .filters button { padding:8px }
+  .criteria { gap:8px }
+  #record,#minimum { width:68px; margin-left:2px }
+  #reset { padding-inline:2px }
 }
 @media(max-width:370px) {
   .ranges th,.breakdown thead { font-size:11px }
@@ -328,7 +396,7 @@ footer { margin:24px 0 32px; text-align:center }
   .breakdown i { display:none }
 }
 @media print {
-  #print,.filters,.bar,.tools label,.controls { display:none }
+  #print,.filters,.bar,.criteria,.controls,#pages:not([hidden]) { display:none }
   body { background:white; print-color-adjust:exact }
   .wrap { width:100% }
   .ranges td,.ranges th { padding:8px }
