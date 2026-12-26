@@ -1,5 +1,5 @@
-{"message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"settings.py"}}]}}
+{"message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"settings.py"}}],"id":"msg_0","role":"assistant","usage":{"input_tokens":1536,"output_tokens":256,"cache_read_input_tokens":0,"cache_creation_input_tokens":2048}},"type":"assistant"}
 {"message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"# Configuration for the sample integration tests running on a local development machine.\nTIMEOUT = 10\n"}]}}
-{"message":{"content":[{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"settings.py"}}]}}
+{"message":{"content":[{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"settings.py"}}],"id":"msg_2","role":"assistant","usage":{"input_tokens":512,"output_tokens":768,"cache_read_input_tokens":4096,"cache_creation_input_tokens":0}},"type":"assistant"}
 {"message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"# Configuration for the sample integration tests running on a local development machine.\nTIMEOUT = 10\n"}]}}
 {"message":{"content":[{"type":"tool_result","tool_use_id":"c","content":"# Configuration for the sample integration tests running on a local development machine.\nTIMEOUT = 30\n"}]}}

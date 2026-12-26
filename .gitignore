@@ -3,3 +3,15 @@ __pycache__/
 *.jsonl
 !example.jsonl
 .env*
+
+build/
+dist/
+*.egg-info/
+.venv/
+
+# Local dashboards
+*.html
+
+# Private benchmark manifests and session directories
+*.benchmark.json
+.context-audit/

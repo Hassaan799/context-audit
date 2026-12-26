@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "context-audit-local"
+dynamic = ["version"]
+description = "Audit token usage, API costs and repeated output in local Claude Code transcripts"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Hassaan Asif"}]
+keywords = ["claude-code", "jsonl", "tokens", "offline", "benchmark"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Repository = "https://github.com/Hassaan799/context-audit"
+Issues = "https://github.com/Hassaan799/context-audit/issues"
+
+[project.scripts]
+context-audit-local = "context_audit_local.audit:main"
+context-audit-local-benchmark = "context_audit_local.benchmark:main"
+
+[tool.setuptools]
+packages = ["context_audit_local"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "context_audit_local.__version__"}
