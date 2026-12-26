@@ -105,6 +105,8 @@ From a checkout, run `python3 -m tools.validate_sessions example.jsonl` to try t
 
 Select **Feedback** in either dashboard to draft a response from fixed choices. Review it before copying it manually. Nothing is submitted automatically. See [the developer trial guide](FEEDBACK.md) for tasks, privacy limits and expected results.
 
+To see when shortening test output can hide a failure, try the [controlled triage pilot](TRIALS.md). It uses pinned Git revisions and includes three offline exercises for volunteers. The replay tools require a checkout with the relevant Git history.
+
 ## Contributing
 
 Run `python3 -m unittest -v` and include a minimal synthetic example with any bug report. Please do not attach private session logs.

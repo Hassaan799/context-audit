@@ -30,6 +30,10 @@ A deterministic reader identifies failure lines in the visible latest log. If th
 
 The third pair shows why repeat detection alone is insufficient for deciding which lines to remove. A repeated failure can remain relevant even when a new one appears.
 
+## Replay a real regression suite
+
+The checkout-only [failure-triage pilot](TRIALS.md) compares full output, removal of every repeated range, and removal of repeated passes only. It also generates three offline versions for independent testers. Run `python3 -m tools.compare_test_logs` in a checkout with the pinned Git history. These measurements cover test result characters and failure identification. No token usage is inferred.
+
 ## Compare authorized local sessions
 
 1. Choose a reproducible task and a fixed suite of tests. Record the starting revision, environment, task instructions, model configuration, shortening rule and retry policy in local notes.

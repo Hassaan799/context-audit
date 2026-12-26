@@ -50,6 +50,10 @@ The checker reads selected files in multiple passes, renders each dashboard in m
 
 A validation pass is separate from measuring whether shorter logs affect real task outcomes. That requires independent paired runs as described in [the benchmark guide](BENCHMARK.md).
 
+## Independent triage pilot
+
+The separate [controlled pilot](TRIALS.md) uses anonymized results from the project’s own regression suite. Assign one offline HTML file to each volunteer before showing them the automated comparison. The guide covers consent, rotation, scoring and the limits of the experiment.
+
 ## Maintainer review
 
 Group responses by version and task. Keep incomplete attempts visible. Prioritize privacy and correctness issues before convenience changes. Reproduce each issue with a synthetic test, then ask for a retest. Never infer adoption, savings or independent developer counts from drafts, downloads or synthetic runs.

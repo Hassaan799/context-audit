@@ -8,7 +8,7 @@ from pathlib import Path
 MODULES = {f"context_audit_local/{name}.py"
            for name in ("__init__", "audit", "benchmark", "demo", "feedback", "html", "usage")}
 SOURCE = MODULES | {
-    "test_validation.py", "tools/validate_sessions.py", "FEEDBACK.md",
+    "test_validation.py", "tools/validate_sessions.py", "FEEDBACK.md", "TRIALS.md",
     "context_audit.py", "context_audit_benchmark.py", "test_context_audit.py",
     "test_benchmark.py", "test_reports.py", "test_usage.py", "example.jsonl",
     "README.md", "LICENSE", "CHANGELOG.md", "BENCHMARK.md", "pyproject.toml", "MANIFEST.in",
