@@ -1,0 +1,5 @@
+{"message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"settings.py"}}]}}
+{"message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"# Configuration for the sample integration tests running on a local development machine.\nTIMEOUT = 10\n"}]}}
+{"message":{"content":[{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"settings.py"}}]}}
+{"message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"# Configuration for the sample integration tests running on a local development machine.\nTIMEOUT = 10\n"}]}}
+{"message":{"content":[{"type":"tool_result","tool_use_id":"c","content":"# Configuration for the sample integration tests running on a local development machine.\nTIMEOUT = 30\n"}]}}
