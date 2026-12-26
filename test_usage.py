@@ -114,6 +114,32 @@ class UsageTests(unittest.TestCase):
         self.assertEqual(report["cost"]["status"], "partial")
         self.assertEqual(report["cost"]["total_usd"], "0.000000000000000001")
 
+    def test_synthetic_error_only_is_unavailable_not_free(self):
+        error = assistant("placeholder", **dict.fromkeys(
+            ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"), 0))
+        error["isApiErrorMessage"] = True
+        error["message"]["model"] = "<synthetic>"
+        report = analyze(error, rates=[1, 2, 3, 4])
+        self.assertEqual(report["usage"]["status"], "unavailable")
+        self.assertEqual(report["usage"]["messages"], 0)
+        self.assertEqual(report["usage"]["synthetic_error_records"], 1)
+        self.assertIsNone(report["usage"]["total_tokens"])
+        self.assertIsNone(report["cost"]["total_usd"])
+
+    def test_only_explicit_empty_synthetic_errors_are_excluded(self):
+        zero = assistant("zero", input_tokens=0, output_tokens=0,
+                         cache_read_input_tokens=0, cache_creation_input_tokens=0)
+        error = dict(assistant("placeholder"), isApiErrorMessage=True)
+        error["message"]["model"] = "<synthetic>"
+        positive = dict(assistant("real", input_tokens=6), isApiErrorMessage=True)
+        positive["message"]["model"] = "<synthetic>"
+        data = analyze(error, zero)["usage"]
+        self.assertEqual(data["total_tokens"], 0)
+        self.assertEqual(data["messages"], 1)
+        self.assertEqual(data["status"], "complete")
+        self.assertEqual(analyze(error, positive)["usage"]["total_tokens"], 6)
+        self.assertEqual(analyze(dict(error, isApiErrorMessage=False))["usage"]["messages"], 1)
+
     def test_invalid_rates(self):
         for rate in ("nan", "Infinity", "-1", "0e99", "", "2x", "1.0000000000001"):
             with self.subTest(rate=rate), self.assertRaises(ValueError):

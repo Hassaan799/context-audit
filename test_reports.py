@@ -117,6 +117,25 @@ class ReportTests(unittest.TestCase):
             self.run_cli("--html", self.destination, expected=2)
         self.assertFalse(self.destination.exists())
 
+    def test_error_only_is_unavailable_in_every_output(self):
+        row = {"type": "assistant", "isApiErrorMessage": True, "message": {
+            "id": "PRIVATE", "model": "<synthetic>", "content": "PRIVATE",
+            "usage": {"input_tokens": 0, "output_tokens": 0,
+                      "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}}
+        self.source.write_text(json.dumps(row), encoding="utf-8")
+        text = self.run_cli(*RATES)
+        self.assertIn("Excluded 1 synthetic API error record", text)
+        self.assertIn("Reported tokens (unavailable)", text)
+        self.assertNotIn("$0", text)
+        report = json.loads(self.run_cli("--json", *RATES))
+        self.assertIsNone(report["cost"]["total_usd"])
+        self.run_cli("--html", self.destination, *RATES)
+        page = self.destination.read_text(encoding="utf-8")
+        self.assertIn("Excluded 1 synthetic API error record", page)
+        self.assertIn("No usage reported", page)
+        self.assertIn("No reported tokens are available for pricing", page)
+        self.assertNotIn("PRIVATE", page)
+
     def test_empty_and_unpriced_reports(self):
         page = render(audit([]))
         self.assertIn("No usage reported", page)

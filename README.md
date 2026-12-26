@@ -66,6 +66,8 @@ Assistant snapshots use `message.usage` or top-level `usage`. For each message I
 - **Partial** means the total and any costs cover only the available counts.
 - **Unavailable** means there are no usable counts. The total and any requested cost are `null`.
 
+Claude Code can log an API error as a synthetic assistant message. When both the API error flag and the synthetic model marker are present with no positive token counts, the report excludes that record from usage and shows a notice. JSON includes `usage.synthetic_error_records` when any were excluded. An error-only transcript has unavailable usage and cost. Ordinary reported zeros still count.
+
 These totals describe the records present. They can differ from billing if the transcript is truncated, contains placeholder values or omits calls. The tool includes assistant records from subagents in the file and skips aggregate SDK result records to avoid double counting. See [Claude usage tracking](https://code.claude.com/docs/en/agent-sdk/cost-tracking).
 
 ### Optional API cost

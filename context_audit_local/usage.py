@@ -16,8 +16,30 @@ def _count(value):
     return type(value) is int and value >= 0
 
 
+def is_error_placeholder(event, message, usage):
+    """Exclude explicitly synthetic API errors only when no positive counts exist."""
+    if event.get("isApiErrorMessage") is not True or message.get("model") != "<synthetic>":
+        return False
+    if not isinstance(usage, dict):
+        return True
+    values = [usage.get(field) for field in FIELDS]
+    detail = usage.get("cache_creation")
+    if isinstance(detail, dict):
+        values.extend(detail.values())
+    return not any(_count(value) and value > 0 for value in values)
+
+
+def error_notice(usage):
+    count = usage.get("synthetic_error_records", 0)
+    if not count:
+        return ""
+    noun = "record" if count == 1 else "records"
+    return f"Excluded {count:,} synthetic API error {noun} with no positive token counts."
+
+
 class Usage:
     def __init__(self):
+        self.synthetic_error_records = 0
         self.messages = {}
         self.streams = {}
         self.requests = {}
@@ -38,6 +60,9 @@ class Usage:
         if not isinstance(msg, dict) or msg.get("role") not in (None, "assistant"):
             return
         usage = msg.get("usage", event.get("usage"))
+        if is_error_placeholder(event, msg, usage):
+            self.synthetic_error_records += 1
+            return
         if kind is None and msg.get("role") is None and usage is None:
             return
 
@@ -91,8 +116,11 @@ class Usage:
             status = "complete"
         else:
             status = "partial"
-        return dict(status=status, messages=len(self.messages), messages_with_usage=reported,
-                    **totals, total_tokens=sum(v or 0 for v in totals.values()) if reported else None)
+        summary = dict(status=status, messages=len(self.messages), messages_with_usage=reported,
+                       **totals, total_tokens=sum(v or 0 for v in totals.values()) if reported else None)
+        if self.synthetic_error_records:
+            summary["synthetic_error_records"] = self.synthetic_error_records
+        return summary
 
 
 def parse_rate(value):

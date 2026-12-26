@@ -3,7 +3,7 @@
 from html import escape
 
 from . import feedback
-from .usage import FIELDS, LABELS
+from .usage import FIELDS, LABELS, error_notice
 
 
 def number(value):
@@ -33,7 +33,12 @@ def usage_panel(usage, cost):
                     f'<td>{number(count)}</td>{price}</tr>')
 
     columns = "<th>Rate / 1M</th><th>Cost</th>" if cost else ""
-    if cost:
+    if total is None:
+        pricing = 'Estimated API cost <strong>—</strong>'
+        note = 'No reported tokens are available for pricing.'
+        if not cost:
+            note += ' Supply <code>--rates</code> for sessions with usage.'
+    elif cost:
         pricing = f'Estimated API cost <strong>{money(cost["total_usd"])}</strong>'
         note = "USD at supplied rates. Subscription limits are separate."
     else:
@@ -145,9 +150,12 @@ def ranges_panel(matches):
 
 def render(report):
     usage = report["usage"]
+    notice = error_notice(usage)
+    warning = f'<p class="notice">{notice}</p>' if notice else ""
     body = f"""
   <p>{number(usage['messages_with_usage'])} of {number(usage['messages'])} assistant messages with usage ·
   {number(report['results'])} tool results analyzed</p>
+  {warning}
   <div class="panels">{usage_panel(usage, report.get("cost"))}{output_panel(report)}</div>
   {ranges_panel(report['matches'])}
     """
@@ -302,6 +310,8 @@ h1 { margin-top:32px; font-size:32px; letter-spacing:-1.2px }
 h2 { font-size:18px; letter-spacing:-.45px }
 p,footer,.heading>span { color:var(--muted); font-size:13px }
 h1+p { font-size:14px; margin-top:2px }
+.notice { padding:10px 14px; color:#76410e; background:#fff3dc; margin-top:16px;
+          border-radius:8px; border-left:3px solid #d88a26 }
 .panels { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr); gap:20px; margin:24px 0 20px }
 section { padding:24px; border:1px solid var(--line); background:white; border-radius:16px;
           box-shadow:0 2px 4px #19223804; min-width:0 }

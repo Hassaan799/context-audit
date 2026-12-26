@@ -7,7 +7,7 @@ from pathlib import Path
 
 from context_audit_local.audit import audit, results
 from context_audit_local.html import render
-from context_audit_local.usage import FIELDS
+from context_audit_local.usage import FIELDS, is_error_placeholder
 
 
 def check_usage(stream, usage):
@@ -22,12 +22,18 @@ def check_usage(stream, usage):
         msg = event.get("message", event)
         if not isinstance(msg, dict):
             continue
+        if event.get("type") not in ("assistant", "message", None):
+            continue
         if event.get("type") != "assistant" and msg.get("role") != "assistant":
+            continue
+        if is_error_placeholder(event, msg, msg.get("usage", event.get("usage"))):
             continue
         uid = msg.get("id")
         if not isinstance(uid, str) or not uid:
             return "usage_unchecked"
         final[uid] = msg.get("usage")
+    if not final and usage.get("synthetic_error_records") and not usage["messages"]:
+        return "error_only"
     if not final or any(not isinstance(row, dict) or any(
         type(row.get(field)) is not int or row[field] < 0 for field in FIELDS
     ) for row in final.values()):
@@ -75,7 +81,7 @@ def check_ranges(stream, report):
 
 def validate(paths):
     counts = Counter(files=len(paths), checked=0, invalid=0, changed=0, duplicate=0,
-                     unsupported=0, usage_verified=0, usage_unchecked=0, usage_disagreements=0,
+                     unsupported=0, error_only=0, usage_verified=0, usage_unchecked=0, usage_disagreements=0,
                      tool_results=0, ranges=0, range_disagreements=0, dashboards=0)
     seen = set()
     for path in paths:
@@ -100,7 +106,7 @@ def validate(paths):
                     or before.st_mtime_ns != after.st_mtime_ns):
                 counts["changed"] += 1
                 continue
-            if not report["results"] and not report["usage"]["messages"]:
+            if not report["results"] and not report["usage"]["messages"] and status != "error_only":
                 counts["unsupported"] += 1
                 continue
             page = render(report)

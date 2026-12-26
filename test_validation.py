@@ -67,6 +67,24 @@ class ValidationTests(unittest.TestCase):
         inputs = [row("a" * 80, "a" * 80)]
         self.assertTrue(check_ranges(inputs, audit(inputs)))
 
+    def test_role_only_metadata_and_placeholder_are_not_billed_calls(self):
+        error = {"type": "assistant", "isApiErrorMessage": True,
+                 "message": {"model": "<synthetic>", "role": "assistant", "id": "p",
+                             "usage": {"input_tokens": 0, "output_tokens": 0,
+                                       "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}}
+        metadata = {"type": "metadata", "message": {"role": "assistant", "content": []}}
+        only = self.root / "only.jsonl"
+        only.write_text(json.dumps(error))
+        mixed = self.root / "mixed.jsonl"
+        mixed.write_text(json.dumps(metadata) + "\n" + json.dumps(error) + "\n" +
+                         Path(__file__).with_name("example.jsonl").read_text())
+        result = validate([mixed, only])
+        self.assertEqual(result["checked"], 2)
+        self.assertEqual(result["usage_verified"], 1)
+        self.assertEqual(result["error_only"], 1)
+        self.assertEqual(result["dashboards"], 2)
+        self.assertEqual(result["usage_disagreements"], 0)
+
     def test_disagreeing_snapshots_flagged_for_review(self):
         path = self.root / "snapshots.jsonl"
         rows = [json.dumps({"type": "assistant", "message": {"id": "m", "usage": {

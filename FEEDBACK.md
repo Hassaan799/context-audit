@@ -41,6 +41,7 @@ python3 -m tools.validate_sessions .context-audit/first.jsonl .context-audit/sec
 The checker reads selected files in multiple passes, renders each dashboard in memory and prints only aggregate counts. No directory discovery or uploads occur. The filenames can remain in your own shell history. Keep validation output local.
 
 - `usage_verified` counts sessions whose final complete assistant snapshots, grouped by message ID, agree with the auditor across all four categories. This checks internal consistency, not a provider invoice.
+- `error_only` counts sessions with only synthetic API error placeholders for assistant usage. Token counts and cost are unavailable for these sessions.
 - `usage_unchecked` covers missing IDs or counters, unsupported streaming records or no assistant snapshots. A zero exit code can include unchecked usage.
 - `usage_disagreements` can indicate stale replays or changed counters. Inspect privately before drawing conclusions.
 - `range_disagreements` means a reported slice, source match or character total could not be verified using the parser's extracted results. The check cannot detect all missed matches.

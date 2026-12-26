@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Exclude synthetic API error placeholders from usage and pricing. Show unavailable totals for error-only sessions.
 - Filter by minimum range length and browse 25 matches at a time. Printing includes all matching ranges.
 - Prepare an optional feedback draft locally using fixed choices. The draft excludes session metrics and content.
 - Cross-check explicitly selected Claude Code logs with the local validation script in the checkout.

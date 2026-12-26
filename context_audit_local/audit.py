@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from . import __version__
-from .usage import FIELDS, LABELS, Usage, estimate_cost, parse_rates
+from .usage import FIELDS, LABELS, Usage, error_notice, estimate_cost, parse_rates
 
 
 def results(stream, usage=None):
@@ -121,6 +121,8 @@ def main():
     usage = report["usage"]
     tokens = usage["total_tokens"]
     print(f"Reported tokens ({usage['status']}): {tokens if tokens is not None else 'unknown'}")
+    if notice := error_notice(usage):
+        print(notice)
     if usage["messages_with_usage"]:
         print(" | ".join(f"{label}: {usage[key] if usage[key] is not None else 'unknown'}"
                          for label, key in zip(LABELS, FIELDS)))
