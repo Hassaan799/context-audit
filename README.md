@@ -4,6 +4,8 @@ Inspect reported token usage, estimate API costs and find repeated tool output i
 
 ## Try it
 
+For a no-install walkthrough, download [the synthetic demo](docs/demo.html) using GitHub’s **Download raw file** button and open the saved HTML in a browser. Switch between Session and Benchmark without starting a server. [Try the developer tasks](FEEDBACK.md) and review any feedback before sharing it.
+
 Run from the repository root with Python 3.9 or newer.
 
 ```sh
@@ -14,7 +16,7 @@ python3 context_audit.py example.jsonl --rates 3 15 0.30 3.75 --html report.html
 
 Open `report.html` directly in a browser. Select any column heading to sort, select it again to reverse the order, or filter by match type. The table starts with the largest ranges. Enter a JSONL record number to find matches where it appears on either side. Use Min. chars to narrow the results further. Reset filters restores the original set. The subtotal covers all matching pages, and printing includes all matching rows. Session totals stay fixed. The report is self-contained and requires no server. Choose a new filename each time. Existing files are never overwritten.
 
-The synthetic example reads a settings file twice, then changes a timeout. It reports 9,216 tokens across two assistant messages. The two repeated ranges contain 191 characters, or about 48 tokens by a separate character-based estimate.
+The synthetic example reads a settings file twice, then changes a timeout. It reports 9,216 tokens across two assistant messages. The two repeated ranges contain 191 characters, or about 48 tokens by a separate character-based estimate. When the estimated cost is positive, switch between **Tokens** and **Cost** to compare each category’s share of usage and spending. The table keeps the exact amounts visible.
 
 ```text
 Reported tokens (complete): 9216
@@ -97,7 +99,7 @@ Run three deterministic failure-triage tasks and open the resulting offline repo
 python3 context_audit_benchmark.py --demo --html benchmark.html
 ```
 
-The demo uses simulated token counts. For authorized local sessions, use `context-audit-local-benchmark --manifest trial.benchmark.json` after installation. The comparison tracks test outcomes, regressions, retries, tool characters and reported tokens for each pair. The [benchmark guide](https://github.com/Hassaan799/context-audit/blob/main/BENCHMARK.md) covers reproducible trials, manifest format, privacy and CI exit codes.
+The demo uses simulated token counts. For authorized local sessions, use `context-audit-local-benchmark --manifest trial.benchmark.json` after installation. The comparison tracks test outcomes, regressions, retries, tool characters and reported tokens for each pair. The [benchmark guide](BENCHMARK.md) covers reproducible trials, manifest format, privacy and CI exit codes.
 
 ## Validate sessions and give feedback
 

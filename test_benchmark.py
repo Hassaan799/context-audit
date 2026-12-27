@@ -128,6 +128,9 @@ class LocalBenchmarkTests(unittest.TestCase):
         page = target.read_text(encoding="utf-8")
         self.assertIn("Test regression", page)
         self.assertIn('data-failed="1" data-retry="1"', page)
+        summary = page.split('<summary>', 1)[1].split('</summary>', 1)[0]
+        self.assertIn("Test regression", summary)
+        self.assertIn("Extra retries", summary)
         self.assertIn('data-pair="failed"', page)
         self.assertIn('data-pair="retry"', page)
         self.assertIn("Token change -30", page)

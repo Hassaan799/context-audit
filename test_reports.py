@@ -78,6 +78,23 @@ class ReportTests(unittest.TestCase):
         self.assertIn("191 characters shown", page)
         self.assertLess(page.index('data-value="102"'), page.index('data-value="89"'))
 
+    def test_chart_uses_priced_categories_only_for_positive_totals(self):
+        data = (ROOT / "example.jsonl").read_text(encoding="utf-8").splitlines()
+        for report in (audit(data), audit(data, rates=["0"] * 4), audit([], rates=RATES[1:])):
+            self.assertNotIn('data-chart="cost"', render(report))
+        page = render(audit(data, rates=["0", "1", "0", "0"]))
+        ring = page.split('id="cost" hidden>', 1)[1].split('</svg>', 1)[0]
+        self.assertIn('class="color1"', ring)
+        self.assertIn('stroke-dasharray="100.000000 100"', ring)
+        self.assertEqual(ring.count("stroke-dasharray"), 1)
+
+    def test_partial_chart_preserves_known_cost_and_coverage(self):
+        row = json.dumps({"type": "assistant", "message": {"usage": {"input_tokens": 2}}})
+        page = render(audit([row], rates=RATES[1:]))
+        self.assertIn("Partial usage · known counts only", page)
+        self.assertIn('data-chart="cost"', page)
+        self.assertIn("$0.000006", page)
+
     def test_private_values_absent_in_all_formats(self):
         secret = "PRIVATE</script><img src=x onerror=alert(1)>"
         rows = []

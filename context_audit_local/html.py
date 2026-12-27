@@ -1,5 +1,6 @@
 """Standalone offline report. Render only aggregate numbers and fixed labels."""
 
+from decimal import Decimal
 from html import escape
 
 from . import feedback
@@ -14,17 +15,40 @@ def money(value):
     return "—" if value is None else "$" + escape(value)
 
 
-def usage_panel(usage, cost):
-    total = usage["total_tokens"]
+def _ring(values, total, display, label):
     offset = 0
-    arcs, rows = [], []
-    for index, (field, label) in enumerate(zip(FIELDS, LABELS)):
-        count = usage[field]
-        if count and total:
-            length = count / total * 100
+    arcs = []
+    for index, field in enumerate(FIELDS):
+        count = values[field]
+        if count is not None and Decimal(count) > 0 and total:
+            length = float(Decimal(count) / Decimal(total)) * 100
             arcs.append(f'<circle class="color{index}" cx="60" cy="60" r="52" pathLength="100" '
                         f'stroke-dasharray="{length:.6f} 100" stroke-dashoffset="{-offset:.6f}"/>')
             offset += length
+    if len(display) > 12:
+        label = "Cost share" if display.startswith("$") else "Token share"
+        display = ""
+    size = "compact" if len(display) > 8 else ""
+    return f"""<svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52"/>{''.join(arcs)}
+      </svg><div><b class="{size}">{display}</b>{label}</div>"""
+
+
+def usage_panel(usage, cost):
+    total = usage["total_tokens"]
+    token_ring = _ring(usage, total, number(total), "Reported tokens")
+    large_total = (f'<p>Reported tokens · {number(total)}</p>' if len(number(total)) > 12 else "")
+    toggle = cost_ring = ""
+    if cost and cost["total_usd"] and Decimal(cost["total_usd"]) > 0:
+        toggle = """<div class="filters" role="group" aria-label="Chart breakdown">
+          <button data-chart="tokens" aria-pressed="true">Tokens</button>
+          <button data-chart="cost" aria-pressed="false">Cost</button></div>"""
+        amount = cost["total_usd"]
+        chart = _ring(cost["breakdown_usd"], amount, money(amount), "Estimated USD")
+        cost_ring = f'<div class="ring" id="cost" hidden>{chart}</div>'
+    rows = []
+    for index, (field, label) in enumerate(zip(FIELDS, LABELS)):
+        count = usage[field]
         price = ""
         if cost:
             price = (f'<td>{money(cost["rates_usd_per_million"][field])}</td>'
@@ -50,23 +74,20 @@ def usage_panel(usage, cost):
         "partial": "Partial usage · known counts only",
         "unavailable": "No usage reported",
     }[status]
-    size = "compact" if total and total >= 1_000_000 else ""
     return f"""
     <section>
       <div class="heading"><h2>Token usage</h2><span class="status {status}">{coverage}</span></div>
       <div class="breakdown">
-        <div class="ring">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="52"/>{''.join(arcs)}
-          </svg>
-          <div><b class="{size}">{number(total)}</b>Reported tokens</div>
+        <div class="chart">
+          <div class="ring" id="tokens">{token_ring}</div>
+          {cost_ring}{toggle}
         </div>
         <div class="scroll"><table aria-label="Reported token breakdown">
           <thead><tr><th>Category</th><th>Tokens</th>{columns}</tr></thead>
           <tbody>{''.join(rows)}</tbody>
         </table></div>
       </div>
-      <div class="summary">{pricing}</div>
+      {large_total}<div class="summary">{pricing}</div>
       <p>{note}</p>
     </section>"""
 
@@ -148,18 +169,21 @@ def ranges_panel(matches):
     </section>"""
 
 
-def render(report):
+def _session_body(report):
     usage = report["usage"]
     notice = error_notice(usage)
     warning = f'<p class="notice">{notice}</p>' if notice else ""
-    body = f"""
+    return f"""
   <p>{number(usage['messages_with_usage'])} of {number(usage['messages'])} assistant messages with usage ·
   {number(report['results'])} tool results analyzed</p>
   {warning}
   <div class="panels">{usage_panel(usage, report.get("cost"))}{output_panel(report)}</div>
   {ranges_panel(report['matches'])}
     """
-    return _page("Session overview", body, script=SCRIPT)
+
+
+def render(report):
+    return _page("Session overview", _session_body(report), script=SCRIPT)
 
 
 def _page(title, body, extra_style="", script=""):
@@ -195,6 +219,14 @@ document.querySelector('#print').addEventListener('click', () => window.print())
 
 
 SCRIPT = """
+const charts = document.querySelectorAll('[data-chart]');
+charts.forEach(button => button.addEventListener('click', () => {
+  charts.forEach(item => {
+    item.setAttribute('aria-pressed', item === button);
+    document.getElementById(item.dataset.chart).hidden = item !== button;
+  });
+  document.querySelector('.breakdown').classList.toggle('by-cost', button.dataset.chart === 'cost');
+}));
 const ranges = document.querySelector('.ranges');
 if (ranges) {
   const headers = ranges.querySelectorAll('th');
@@ -316,16 +348,23 @@ h1+p { font-size:14px; margin-top:2px }
 section { padding:24px; border:1px solid var(--line); background:white; border-radius:16px;
           box-shadow:0 2px 4px #19223804; min-width:0 }
 .heading,.summary { justify-content:space-between; flex-wrap:wrap }
-.heading .status,.tag,#count { font-size:12px; font-weight:600; padding:4px 9px; border-radius:6px; background:#f1f3f8 }
+.heading .status,.tag,#count,.pair-count { font-size:12px; font-weight:600; padding:4px 9px; border-radius:6px; background:#f1f3f8 }
 .heading .complete { color:#086551; background:#e2f7f1 }
 .heading .partial { color:#874511; background:#fff1df }
+.panels p { overflow-wrap:anywhere }
 .breakdown { display:flex; align-items:center; gap:5%; margin:22px 0 }
-.ring { width:27%; max-width:177px; position:relative; flex-shrink:0 }
+.chart { width:27%; min-width:146px; max-width:177px; flex-shrink:0 }
+.ring { position:relative }
+.chart .filters { margin:10px auto 0; width:fit-content }
+.chart .filters button { padding:4px 10px }
+.breakdown:has([data-chart]) tr > :nth-child(2) { background:#f6f7ff; color:#3730a3 }
+.breakdown.by-cost tr > :nth-child(2) { background:transparent; color:inherit }
+.breakdown.by-cost tr > :last-child { background:#f6f7ff; color:#3730a3 }
 .ring svg { display:block; transform:rotate(-90deg); fill:none; stroke:#edf0f6; stroke-width:11 }
 .ring div { position:absolute; inset:0; display:grid; place-content:center; text-align:center;
             font-size:12px; color:var(--muted); overflow-wrap:anywhere; padding:10% }
 .ring b { font-size:clamp(20px,2.1vw,28px); color:#192238; letter-spacing:-1px }
-.ring b.compact { font-size:17px }
+.ring b.compact { font-size:15px; letter-spacing:-.4px }
 .short { display:none }
 .color0 { color:#5146cd }
 .color1 { color:#e58438 }
@@ -348,7 +387,7 @@ section p { margin-top:6px }
 .track div { height:100%; background:#5146cd }
 .track+div { color:var(--muted); margin-bottom:28px }
 .track+div b { color:#192238 }
-#count { vertical-align:2px; color:var(--muted); margin-left:5px }
+#count,.pair-count { vertical-align:2px; color:var(--muted); margin-left:5px }
 .filters { background:#f3f4f9; padding:4px; display:flex; border-radius:9px; color:var(--muted); font-size:13px }
 .filters button { padding:6px 12px; border-radius:6px }
 [aria-pressed=true] { color:#3730a3; background:white; box-shadow:0 1px 3px #19223820 }
@@ -382,7 +421,7 @@ footer { margin:24px 0 32px; text-align:center }
   h1 { font-size:27px; margin-top:22px }
   section { padding:16px }
   .breakdown { flex-direction:column; gap:12px }
-  .ring { width:156px }
+  .chart { width:156px }
   .scroll { width:100% }
   .ranges .scroll,.ranges p { margin-inline:-16px; width:auto }
   .ranges p { padding-inline:16px }
@@ -403,7 +442,8 @@ footer { margin:24px 0 32px; text-align:center }
   .ranges th,.breakdown thead { font-size:11px }
   .ranges th,.ranges td { padding-inline:3px }
   .breakdown th:first-child { white-space:normal }
-  .breakdown i { display:none }
+  .breakdown i { width:6px; height:6px; margin-right:3px }
+  .breakdown th,.breakdown td { padding-inline:2px }
 }
 @media print {
   #print,.filters,.bar,.criteria,.controls,#pages:not([hidden]) { display:none }
@@ -441,7 +481,7 @@ def _comparison_table(pair):
         <td>{_change(pair['token_delta'])}</td></tr></tbody></table></div>"""
 
 
-def render_benchmark(report):
+def _benchmark_body(report):
     totals = report["summary"]
     pairs = report["pairs"]
     demo = report["source"] == "synthetic"
@@ -450,12 +490,16 @@ def render_benchmark(report):
     details = []
     for index, pair in enumerate(pairs, 1):
         regressions = pair["regressions"]
-        state = "risk" if regressions else "retry" if pair["retry_delta"] > 0 else "stable"
-        label = ("Test regression" if regressions else
-                 "Extra retries" if pair["retry_delta"] > 0 else "No new failures")
+        badges = []
+        if regressions:
+            badges.append('<span class="tag risk">Test regression</span>')
+        if pair["retry_delta"] > 0:
+            badges.append('<span class="tag retry">Extra retries</span>')
+        if not badges:
+            badges.append('<span class="tag stable">No new failures</span>')
         details.append(f"""
         <details data-failed="{int(regressions > 0)}" data-retry="{int(pair['retry_delta'] > 0)}">
-          <summary><b>Pair {index}</b> <span class="tag {state}">{label}</span>
+          <summary><b>Pair {index}</b> {''.join(badges)}
             <span class="delta">Token change {_change(pair['token_delta'])}</span></summary>
           <p>New failures {number(regressions)} · Recoveries {number(pair['recoveries'])}
              · Retry change {_change(pair['retry_delta'])}</p>
@@ -465,7 +509,7 @@ def render_benchmark(report):
     failed = totals["pairs_with_regressions"]
     retries = totals["pairs_with_extra_retries"]
     complete = totals["pairs_with_complete_usage"]
-    body = f"""
+    return f"""
     <p>{notice}</p>
     <div class="benchmark">
       <div class="metrics">
@@ -486,7 +530,7 @@ def render_benchmark(report):
       </section>
       <section>
         <div class="heading">
-          <h2>Task pairs <span id="count" aria-live="polite">{number(count)}</span></h2>
+          <h2>Task pairs <span class="pair-count" aria-live="polite">{number(count)}</span></h2>
           <div class="controls">
             <div class="filters" role="group" aria-label="Filter task pairs">
               <button data-pair="all" aria-pressed="true">All</button>
@@ -500,18 +544,21 @@ def render_benchmark(report):
         {''.join(details)}
       </section>
     </div>"""
-    return _page("Benchmark results", body, BENCHMARK_STYLE, BENCHMARK_SCRIPT)
+
+
+def render_benchmark(report):
+    return _page("Benchmark results", _benchmark_body(report), BENCHMARK_STYLE, BENCHMARK_SCRIPT)
 
 
 BENCHMARK_SCRIPT = """
-const details = Array.from(document.querySelectorAll('details'));
+const details = Array.from(document.querySelectorAll('.benchmark details'));
 const filters = document.querySelectorAll('[data-pair]');
 const expand = document.querySelector('#expand');
 function syncControls() {
   const visible = details.filter(pair => !pair.hidden);
   expand.disabled = visible.length === 0;
   expand.textContent = visible.length && visible.every(pair => pair.open) ? 'Collapse all' : 'Expand all';
-  document.querySelector('#count').textContent = visible.length.toLocaleString('en-US');
+  document.querySelector('.pair-count').textContent = visible.length.toLocaleString('en-US');
   document.querySelector('#none').hidden = visible.length > 0;
 }
 filters.forEach(button => button.addEventListener('click', () => {

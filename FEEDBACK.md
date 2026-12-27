@@ -4,7 +4,9 @@ Can you find repeated output and identify when shortening a log hides a failure?
 
 ## Try both reports
 
-From the checkout, choose unused output names and run the following commands.
+Download [demo.html](docs/demo.html) using GitHub’s **Download raw file** button. Open the saved file in a browser with JavaScript enabled. Both dashboards work offline in one file. Use **Session** and **Benchmark** to switch views. Filters stay in place until you reset them or reload.
+
+Alternatively, generate separate reports from the checkout using unused output names.
 
 ```sh
 python3 context_audit.py example.jsonl --rates 3 15 0.30 3.75 --html trial-session.html
@@ -13,7 +15,7 @@ python3 context_audit_benchmark.py --demo --html trial-benchmark.html
 
 Open the HTML files directly. The prices and benchmark usage are illustrative.
 
-1. Find the total reported tokens and the separate estimate for repeated text. Which figure drives the cost estimate?
+1. Find the total reported tokens and the separate estimate for repeated text. Which figure drives the cost estimate? Switch to **Cost** and find the category with the highest spend.
 2. Find ranges involving record 4. Set Min. chars to 100. Which records share the remaining range? Reset the filters.
 3. In the benchmark, find the pair where a test regressed. Then find the pair that needed another attempt. What would you keep in the log?
 4. Try the same steps by keyboard or on a narrow screen. Note any control that was hard to find or use.
@@ -21,7 +23,7 @@ Open the HTML files directly. The prices and benchmark usage are illustrative.
 <details>
 <summary>Check your answers after the trial</summary>
 
-The session reports 9,216 tokens and estimates 48 repeated tokens. Pricing uses the reported categories. The 102-character range connects records 2 and 4. In the benchmark, pair 3 loses a persistent failure and pair 2 needs a retry. The benchmark cannot establish real token savings.
+The session reports 9,216 tokens and estimates 48 repeated tokens. Pricing uses the reported categories. Cache reads lead by volume, but output costs the most at the example rates. The 102-character range connects records 2 and 4. In the benchmark, pair 3 loses a persistent failure and pair 2 needs a retry. The benchmark cannot establish real token savings.
 </details>
 
 ## Prepare a response
@@ -55,5 +57,7 @@ A validation pass is separate from measuring whether shorter logs affect real ta
 The separate [controlled pilot](TRIALS.md) uses anonymized results from the project’s own regression suite. Assign one offline HTML file to each volunteer before showing them the automated comparison. The guide covers consent, rotation, scoring and the limits of the experiment.
 
 ## Maintainer review
+
+After changing a report, run `python3 -m tools.build_demo` in the checkout to refresh only `docs/demo.html`. The generator checks the bundled example against its expected digest. The test suite checks that the committed demo matches the generated page. Never substitute a personal report.
 
 Group responses by version and task. Keep incomplete attempts visible. Prioritize privacy and correctness issues before convenience changes. Reproduce each issue with a synthetic test, then ask for a retest. Never infer adoption, savings or independent developer counts from drafts, downloads or synthetic runs.
